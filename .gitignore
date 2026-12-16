@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+backend/node_modules/
+frontend/node_modules/
+
+# Build outputs & TypeScript cache
+frontend/.next/
+frontend/out/
+backend/dist/
+coverage/
+*.tsbuildinfo
+
+# Environment & Secrets (never commit real env files; keep *.env.example)
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+# Local SQLite database files
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Keys & Certificates
+*.pem
+*.key
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

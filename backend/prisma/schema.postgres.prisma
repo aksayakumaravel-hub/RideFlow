@@ -1,0 +1,222 @@
+// Production PostgreSQL / Supabase Prisma Schema
+// To deploy with PostgreSQL/Supabase, copy this file over schema.prisma or pass --schema=prisma/schema.postgres.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  phone         String?  @unique
+  passwordHash  String?
+  role          String   @default("RIDER")
+  avatarUrl     String?
+  walletBalance Float    @default(150.0)
+  authProvider  String   @default("LOCAL")
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  driverProfile     DriverProfile?
+  paymentMethods    PaymentMethod[]
+  emergencyContacts EmergencyContact[]
+  ridesAsRider      Ride[]             @relation("RiderRides")
+  ridesAsDriver     Ride[]             @relation("DriverRides")
+  payments          Payment[]
+  reviewsGiven      Review[]           @relation("ReviewsGiven")
+  reviewsReceived   Review[]           @relation("ReviewsReceived")
+  sosAlerts         SosAlert[]
+  supportTickets    SupportTicket[]
+  notifications     Notification[]
+}
+
+model DriverProfile {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicleMake   String
+  vehicleModel  String
+  vehicleColor  String
+  plateNumber   String
+  vehicleType   String   @default("GO")
+  licenseNumber String
+  isOnline      Boolean  @default(false)
+  currentLat    Float    @default(40.7128)
+  currentLng    Float    @default(-74.0060)
+  ratingAvg     Float    @default(5.0)
+  totalRatings  Int      @default(0)
+  totalEarnings Float    @default(0.0)
+  totalTrips    Int      @default(0)
+  isVerified    Boolean  @default(true)
+  updatedAt     DateTime @updatedAt
+}
+
+model PaymentMethod {
+  id                    String   @id @default(cuid())
+  userId                String
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type                  String
+  label                 String
+  brand                 String?
+  last4                 String?
+  upiId                 String?
+  isDefault             Boolean  @default(false)
+  stripePaymentMethodId String?
+  createdAt             DateTime @default(now())
+}
+
+model EmergencyContact {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  phone     String
+  relation  String
+  createdAt DateTime @default(now())
+}
+
+model PromoCode {
+  id            String    @id @default(cuid())
+  code          String    @unique
+  description   String
+  discountType  String    @default("PERCENT")
+  discountValue Float
+  maxDiscount   Float?
+  minFare       Float     @default(0)
+  usageLimit    Int       @default(500)
+  usedCount     Int       @default(0)
+  isActive      Boolean   @default(true)
+  expiresAt     DateTime?
+  createdAt     DateTime  @default(now())
+}
+
+model Ride {
+  id              String    @id @default(cuid())
+  riderId         String
+  rider           User      @relation("RiderRides", fields: [riderId], references: [id])
+  driverId        String?
+  driver          User?     @relation("DriverRides", fields: [driverId], references: [id])
+  pickupAddress   String
+  pickupLat       Float
+  pickupLng       Float
+  dropoffAddress  String
+  dropoffLat      Float
+  dropoffLng      Float
+  stopsJson       String    @default("[]")
+  rideType        String    @default("GO")
+  status          String    @default("REQUESTED")
+  otpCode         String
+  distanceKm      Float
+  durationMins    Int
+  surgeMultiplier Float     @default(1.0)
+  baseFare        Float
+  distanceFare    Float
+  discountAmount  Float     @default(0.0)
+  cancellationFee Float     @default(0.0)
+  estimatedFare   Float
+  finalFare       Float?
+  promoCode       String?
+  paymentMethod   String    @default("CARD")
+  paymentStatus   String    @default("PENDING")
+  cancelledBy     String?
+  cancelReason    String?
+  requestedAt     DateTime  @default(now())
+  acceptedAt      DateTime?
+  startedAt       DateTime?
+  completedAt     DateTime?
+  cancelledAt     DateTime?
+
+  payment        Payment?
+  review         Review?
+  sosAlerts      SosAlert[]
+  supportTickets SupportTicket[]
+
+  @@index([riderId, status])
+  @@index([driverId, status])
+  @@index([status, requestedAt])
+}
+
+model Payment {
+  id                    String   @id @default(cuid())
+  rideId                String   @unique
+  ride                  Ride     @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  userId                String
+  user                  User     @relation(fields: [userId], references: [id])
+  amount                Float
+  currency              String   @default("USD")
+  method                String
+  status                String   @default("PENDING")
+  stripePaymentIntentId String?
+  transactionRef        String   @unique
+  receiptNumber         String   @unique
+  receiptEmailSent      Boolean  @default(false)
+  driverShare           Float    @default(0.0)
+  platformFee           Float    @default(0.0)
+  createdAt             DateTime @default(now())
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  rideId    String   @unique
+  ride      Ride     @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  riderId   String
+  rider     User     @relation("ReviewsGiven", fields: [riderId], references: [id])
+  driverId  String
+  driver    User     @relation("ReviewsReceived", fields: [driverId], references: [id])
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+}
+
+model SosAlert {
+  id             String    @id @default(cuid())
+  rideId         String
+  ride           Ride      @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User      @relation(fields: [userId], references: [id])
+  lat            Float
+  lng            Float
+  message        String    @default("Emergency SOS triggered during active ride")
+  status         String    @default("ACTIVE")
+  sharedWithJson String    @default("[]")
+  resolvedBy     String?
+  createdAt      DateTime  @default(now())
+  resolvedAt     DateTime?
+}
+
+model SupportTicket {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rideId      String?
+  ride        Ride?    @relation(fields: [rideId], references: [id])
+  category    String
+  subject     String
+  description String
+  status      String   @default("OPEN")
+  priority    String   @default("MEDIUM")
+  adminReply  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String   @default("RIDE")
+  isRead    Boolean  @default(false)
+  rideId    String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+}
